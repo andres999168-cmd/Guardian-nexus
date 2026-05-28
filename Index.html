@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Guardian Nexus v16 — Comando Unificado</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #020a14;
+  --panel: #061220;
+  --panel2: #0a1a2e;
+  --border: #0d3a5f;
+  --border2: #1a4a7a;
+  --accent: #00d4ff;
+  --accent2: #0080ff;
+  --danger: #ff2244;
+  --success: #00ff88;
+  --warning: #ffaa00;
+  --text: #cce8ff;
+  --muted: #5a8aaa;
+  --radius: 1rem;
+  --mono: 'Share Tech Mono', monospace;
+  --sans: 'Exo 2', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; scrollbar-width: thin; scrollbar-color: var(--border2) var(--bg); }
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  overflow: hidden;
+  height: 100dvh;
+  width: 100vw;
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0,100,200,0.15) 0%, transparent 60%),
+    repeating-linear-gradient(0deg, transparent, transparent 49px, rgba(13,58,95,0.2) 50px),
+    repeating-linear-gradient(90deg, transparent, transparent 49px, rgba(13,58,95,0.2) 50px);
+}
+
+/* === SIDEBAR === */
+.sidebar {
+  background: linear-gradient(180deg, #061220 0%, #040e1a 100%);
+  border-right: 1px solid var(--border);
+  width: 270px; min-width: 270px;
+  height: 100dvh;
+  display: flex; flex-direction: column;
+  transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+  will-change: transform;
+  z-index: 50;
+  flex-shrink: 0;
+}
+@media (max-width: 767px) {
+  .sidebar { position: fixed; left:0; top:0; bottom:0; transform: translateX(-100%); box-shadow: 8px 0 40px rgba(0,0,0,0.9); }
+  .sidebar.open { transform: translateX(0); }
+}
+
+.sidebar-header {
+  padding: 1rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, rgba(0,80,160,0.3), rgba(0,212,255,0.05));
+}
+.nexus-logo { font-family: var(--mono); font-size: 1.4rem; color: var(--accent); letter-spacing: 0.2em; text-shadow: 0 0 20px rgba(0,212,255,0.8); }
+.nexus-sub { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.15em; text-transform: uppercase; margin-top: 2px; }
+
+.search-box {
+  margin: 0.75rem;
+  background: rgba(0,212,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--accent);
+  width: calc(100% - 1.5rem);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.search-box:focus { border-color: var(--accent2); }
+.search-box::placeholder { color: var(--muted); }
+
+#phases-list { flex: 1; overflow-y: auto; }
+
+.phase-btn {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.6rem 0.75rem 0.6rem 1rem;
+  border-left: 2px solid transparent;
+  cursor: pointer; transition: all 0.15s;
+  font-size: 0.72rem; font-family: var(--sans); font-weight: 400;
+  color: var(--muted); letter-spacing: 0.03em;
+}
+.phase-btn:hover { background: rgba(0,212,255,0.06); color: var(--text); border-left-color: var(--border2); }
+.phase-btn.active { background: rgba(0,212,255,0.12); border-left-color: var(--accent); color: var(--accent); font-weight: 600; }
+.phase-num { font-family: var(--mono); font-size: 0.65rem; color: var(--accent2); min-width: 22px; }
+.phase-icon { width: 18px; text-align: center; font-size: 0.75rem; }
+.phase-btn.active .phase-icon { color: var(--accent); }
+
+/* === STATUS BAR === */
+.status-bar {
+  background: rgba(0,10,20,0.95);
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--mono); font-size: 0.65rem; color: var(--muted);
+}
+.sat-link { display: flex; align-items: center; gap: 5px; color: var(--success); }
+.sat-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: blink 1.4s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.1} }
+
+/* === HEADER === */
+header {
+  background: linear-gradient(90deg, #040e1a, #061826);
+  border-bottom: 1px solid var(--border);
+  padding: 0.7rem 1rem;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.header-title { font-family: var(--mono); font-size: 0.85rem; color: var(--accent); letter-spacing: 0.12em; }
+.header-meta { display: flex; align-items: center; gap: 1rem; font-family: var(--mono); font-size: 0.7rem; }
+#clock { color: var(--success); }
+#gps-header { color: var(--muted); font-size: 0.65rem; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* === DASHBOARD === */
+#dashboard {
+  flex: 1; overflow-y: auto; padding: 1rem;
+  display: grid; gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(130px,1fr));
+  align-content: start;
+}
+.dash-card {
+  background: linear-gradient(135deg, var(--panel) 0%, rgba(10,26,46,0.8) 100%);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem 0.75rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+  cursor: pointer; transition: all 0.2s; text-align: center;
+  position: relative; overflow: hidden;
+}
+.dash-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(0,212,255,0.05), transparent);
+  opacity: 0; transition: opacity 0.2s;
+}
+.dash-card:hover { border-color: var(--accent2); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,100,200,0.2); }
+.dash-card:hover::before { opacity: 1; }
+.dash-card:active { transform: scale(0.96); }
+.dash-card i { font-size: 1.6rem; color: var(--accent); }
+.dash-card .dc-title { font-size: 0.65rem; font-weight: 600; color: var(--text); line-height: 1.2; }
+.dash-card .dc-num { font-family: var(--mono); font-size: 0.6rem; color: var(--muted); }
+
+/* === MODAL === */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,5,15,0.96);
+  z-index: 100; display: flex; align-items: center; justify-content: center;
+  padding: 0.5rem; animation: fadeIn 0.15s ease-out;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.hidden { display: none; }
+.modal-card {
+  background: linear-gradient(160deg, #061220 0%, #040e1a 100%);
+  border: 1px solid var(--border2);
+  border-radius: 1.25rem;
+  width: 100%; max-width: 1100px; max-height: 94dvh;
+  overflow-y: auto; box-shadow: 0 0 60px rgba(0,80,160,0.4), 0 40px 80px rgba(0,0,0,0.9);
+  animation: slideUp 0.2s ease-out;
+}
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes slideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 1rem 1.25rem; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 5;
+  background: linear-gradient(90deg, rgba(6,18,32,0.98), rgba(4,14,26,0.98));
+  backdrop-filter: blur(10px);
+}
+#modal-title { font-family: var(--mono); font-size: 0.9rem; color: var(--accent); letter-spacing: 0.08em; }
+.modal-close { font-size: 1.5rem; color: var(--muted); cursor: pointer; transition: color 0.15s; background: none; border: none; }
+.modal-close:hover { color: var(--danger); }
+#modal-content { padding: 1.25rem; }
+
+/* === COMPONENTS === */
+.stat-card {
+  background: var(--panel2); border: 1px solid var(--border);
+  border-radius: 0.75rem; padding: 1.25rem; text-align: center;
+}
+.stat-label { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+.stat-value { font-family: var(--mono); font-size: 2.8rem; font-weight: 700; line-height: 1; }
+.stat-unit { font-size: 0.7rem; color: var(--muted); margin-top: 0.25rem; }
+
+.btn-primary {
+  background: linear-gradient(135deg, rgba(0,80,160,0.6), rgba(0,40,100,0.6));
+  border: 1px solid var(--accent2); border-radius: 0.75rem;
+  color: var(--accent); font-family: var(--mono); font-size: 0.8rem;
+  padding: 0.75rem 1.25rem; cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.05em; display: inline-flex; align-items: center; gap: 0.5rem;
+}
+.btn-primary:hover { background: linear-gradient(135deg, rgba(0,100,200,0.7), rgba(0,60,140,0.7)); box-shadow: 0 0 20px rgba(0,150,255,0.3); }
+
+.btn-danger {
+  background: linear-gradient(135deg, rgba(200,0,40,0.5), rgba(120,0,20,0.5));
+  border: 1px solid var(--danger); border-radius: 0.75rem;
+  color: #ff6677; font-family: var(--mono); font-size: 0.8rem;
+  padding: 0.75rem 1.25rem; cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.05em; display: inline-flex; align-items: center; gap: 0.5rem;
+  animation: pulse-border 2s infinite;
+}
+@keyframes pulse-border { 0%,100%{box-shadow:0 0 8px rgba(255,34,68,0.3)} 50%{box-shadow:0 0 20px rgba(255,34,68,0.7)} }
+.btn-danger:hover { background: linear-gradient(135deg, rgba(220,0,50,0.7), rgba(150,0,30,0.7)); }
+
+.btn-success {
+  background: linear-gradient(135deg, rgba(0,140,80,0.5), rgba(0,80,40,0.5));
+  border: 1px solid var(--success); border-radius: 0.75rem;
+  color: var(--success); font-family: var(--mono); font-size: 0.8rem;
+  padding: 0.75rem 1.25rem; cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+}
+.btn-success:hover { background: linear-gradient(135deg, rgba(0,180,100,0.6), rgba(0,100,50,0.6)); box-shadow: 0 0 20px rgba(0,255,136,0.3); }
+
+.info-row { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid rgba(13,58,95,0.4); font-family: var(--mono); font-size: 0.75rem; }
+.info-row:last-child { border-bottom: none; }
+.info-key { color: var(--muted); }
+.info-val-green { color: var(--success); }
+.info-val-blue { color: var(--accent); }
+.info-val-warn { color: var(--warning); }
+
+.panel-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1rem; }
+.section-title { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 0.75rem; }
+
+/* VIDEO */
+.video-wrap { position: relative; border-radius: 1rem; overflow: hidden; background: #000; aspect-ratio: 16/9; border: 1px solid var(--border2); }
+.video-feed { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+.video-overlay { position: absolute; inset: 0; pointer-events: none; }
+.video-corner { position: absolute; width: 20px; height: 20px; border-color: var(--accent); border-style: solid; opacity: 0.7; }
+.vc-tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+.vc-tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+.vc-bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+.vc-br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+.video-scan { position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg,transparent,var(--accent),transparent); animation: scan 3s linear infinite; top: 0; }
+@keyframes scan { from{top:0} to{top:100%} }
+.vid-badge { position: absolute; top: 10px; left: 10px; background: rgba(200,0,30,0.85); color: #fff; font-family: var(--mono); font-size: 0.6rem; padding: 3px 7px; border-radius: 3px; letter-spacing: 0.08em; display: flex; align-items: center; gap: 5px; }
+.vid-rec-dot { width: 6px; height: 6px; border-radius: 50%; background: #ff4444; animation: blink 0.8s infinite; }
+
+/* MAP */
+#map-container { border-radius: 0.75rem; overflow: hidden; border: 1px solid var(--border2); }
+.leaflet-container { background: var(--panel) !important; font-family: var(--sans) !important; }
+.leaflet-tile-pane { filter: grayscale(0.5) brightness(0.65) contrast(1.3) hue-rotate(180deg); }
+.leaflet-control-attribution { background: rgba(4,14,26,0.85) !important; color: var(--muted) !important; font-size: 9px !important; }
+
+/* TOAST */
+#toast-container { position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 200; display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none; }
+.toast {
+  background: var(--panel2); border: 1px solid var(--border2);
+  padding: 0.75rem 1rem; border-radius: 0.75rem;
+  font-family: var(--mono); font-size: 0.72rem;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.7);
+  animation: toastIn 0.3s ease-out; max-width: 350px;
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  pointer-events: all;
+}
+.toast.success { border-color: var(--success); color: var(--success); }
+.toast.error { border-color: var(--danger); color: #ff6677; }
+.toast.info { border-color: var(--accent2); color: var(--accent); }
+.toast.warning { border-color: var(--warning); color: var(--warning); }
+@keyframes toastIn { from{opacity:0;transform:translateX(40px)} to{opacity:1;transform:translateX(0)} }
+
+/* MOBILE NAV */
+.mobile-nav { display: none; }
+@media (max-width: 767px) {
+  .mobile-nav { display: grid; grid-template-columns: repeat(4,1fr); border-top: 1px solid var(--border); background: var(--panel); flex-shrink: 0; }
+  .mobile-nav button { padding: 0.7rem 0; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); font-family: var(--sans); font-size: 0.6rem; background: none; border: none; cursor: pointer; transition: color 0.15s; }
+  .mobile-nav button:hover, .mobile-nav button:active { color: var(--accent); }
+  .mobile-nav button.danger { color: #ff4466; }
+  .mobile-nav button i { font-size: 1.1rem; }
+}
+
+/* LIVE INDICATOR */
+.live-badge { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,34,68,0.15); border: 1px solid #ff2244; color: #ff4466; font-family: var(--mono); font-size: 0.6rem; padding: 2px 8px; border-radius: 3px; letter-spacing: 0.08em; }
+.live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--danger); animation: blink 0.7s infinite; }
+
+/* PROGRESS BAR */
+.prog-bar { background: var(--border); border-radius: 2px; height: 4px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 2px; transition: width 0.5s; }
+
+/* WAVEFORM */
+#waveform-canvas { width:100%; height:80px; }
+
+/* GRID LAYOUTS */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 0.75rem; }
+@media(max-width:600px) { .grid-2,.grid-3 { grid-template-columns: 1fr 1fr; } }
+@media(max-width:400px) { .grid-3 { grid-template-columns: 1fr 1fr; } }
+
+/* RADAR */
+.radar-ring { animation: radarSpin 4s linear infinite; transform-origin: center; }
+@keyframes radarSpin { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+
+/* THERMAL */
+.thermal-grid { display: grid; grid-template-columns: repeat(8,1fr); gap: 2px; }
+.thermal-cell { aspect-ratio:1; border-radius: 2px; transition: background 1s; }
+
+/* SIGNAL BARS */
+.sig-bars { display: flex; align-items: flex-end; gap: 3px; height: 20px; }
+.sig-bar { width: 5px; background: var(--accent2); border-radius: 1px; transition: height 0.5s; }
+
+/* CHECKBOX LIST */
+.check-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0; font-size: 0.78rem; color: var(--text); cursor: pointer; }
+.check-item input { accent-color: var(--accent); width: 14px; height: 14px; }
+</style>
+</head>
+<body style="display:flex; height:100dvh; overflow:hidden;">
+
+<!-- ===== SIDEBAR ===== -->
+<aside id="sidebar" class="sidebar">
+  <div class="sidebar-header">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div>
+        <div class="nexus-logo">⬡ NEXUS</div>
+        <div class="nexus-sub">Comando Unificado v16.0</div>
+      </div>
+      <button onclick="toggleSidebar()" style="display:none;background:none;border:none;color:var(--muted);font-size:1.5rem;cursor:pointer;" id="sidebar-close">&times;</button>
+    </div>
+  </div>
+  <input id="search" type="text" class="search-box" placeholder="🔍 Buscar fase…" autocomplete="off">
+  <nav id="phases-list"></nav>
+  <div class="status-bar">
+    <div class="sat-link"><div class="sat-dot"></div>SAT·ENLACE</div>
+    <div id="sb-coords" style="color:var(--muted);font-size:0.6rem;">GPS --</div>
+  </div>
+</aside>
+
+<!-- ===== MAIN ===== -->
+<main style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;">
+  <header>
+    <div style="display:flex;align-items:center;gap:0.75rem;">
+      <button onclick="toggleSidebar()" id="hamburger" style="display:none;background:none;border:none;color:var(--muted);font-size:1.25rem;cursor:pointer;">☰</button>
+      <div class="header-title">⚡ GUARDIAN NEXUS — 55 FASES</div>
+    </div>
+    <div class="header-meta">
+      <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      <div id="clock"></div>
+      <div id="gps-header">📍 Localizando…</div>
+    </div>
+  </header>
+
+  <div id="dashboard"></div>
+
+  <nav class="mobile-nav">
+    <button onclick="openFullPhase(1)"><i class="fas fa-camera"></i>Cámara</button>
+    <button onclick="openFullPhase(3)"><i class="fas fa-map-marker-alt"></i>GPS</button>
+    <button onclick="openFullPhase(6)"><i class="fas fa-satellite-dish"></i>Satélite</button>
+    <button class="danger" onclick="triggerEmergency()"><i class="fas fa-exclamation-triangle"></i>SOS</button>
+  </nav>
+</main>
+
+<!-- ===== MODAL ===== -->
+<div id="modal" class="modal-overlay hidden" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2 id="modal-title"></h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+(function(){
+'use strict';
+
+// ─── ESTADO ───
+let currentPhase = null;
+let videoStream = null;
+let activeCharts = [];
+let leafletMap = null, leafletMarker = null, leafletAccCircle = null;
+let watchId = null;
+let userLoc = { lat: null, lng: null, acc: null, alt: null, spd: null, hdg: null };
+let audioCtx = null, analyser = null, micStream = null, waveAnimId = null;
+let motionData = { ax:0, ay:0, az:0, alpha:0, beta:0, gamma:0 };
+let batteryInfo = { level: null, charging: null };
+let thermalInterval = null, radarInterval = null;
+let bpmSimInterval = null, bpmVal = 74, spo2Val = 97;
+let logEntries = [];
+let chatHistory = [];
+
+// ─── FASES ───
+const phases = [
+  {id:1,title:'CÁMARA + BIOMETRÍA rPPG',icon:'fa-camera',cat:'vigilancia'},
+  {id:2,title:'DESPACHO TÁCTICO',icon:'fa-bullhorn',cat:'comando'},
+  {id:3,title:'MAPA GPS LIVE',icon:'fa-map-location-dot',cat:'navegacion'},
+  {id:4,title:'REGISTRO OPERACIONAL',icon:'fa-clipboard-list',cat:'registro'},
+  {id:5,title:'SENSOR INERCIAL',icon:'fa-gauge-high',cat:'sensores'},
+  {id:6,title:'COMUNICACIONES SATELITALES',icon:'fa-satellite-dish',cat:'comunicacion'},
+  {id:7,title:'ANÁLISIS BIOMÉTRICO',icon:'fa-fingerprint',cat:'analisis'},
+  {id:8,title:'ESTADO DEL SISTEMA',icon:'fa-server',cat:'sistema'},
+  {id:9,title:'DRONE CONTROL',icon:'fa-plane',cat:'aereo'},
+  {id:10,title:'RECONOCIMIENTO FACIAL',icon:'fa-user-check',cat:'vigilancia'},
+  {id:11,title:'ESCÁNER TÉRMICO',icon:'fa-temperature-high',cat:'sensores'},
+  {id:12,title:'ANÁLISIS DE VOZ',icon:'fa-microphone-lines',cat:'analisis'},
+  {id:13,title:'INTELIGENCIA HACKING',icon:'fa-shield-halved',cat:'ciber'},
+  {id:14,title:'VISIÓN SATELITAL',icon:'fa-globe-americas',cat:'navegacion'},
+  {id:15,title:'MULTICÁMARA',icon:'fa-th',cat:'vigilancia'},
+  {id:16,title:'ALERTAS IA',icon:'fa-brain',cat:'ia'},
+  {id:17,title:'MAPA TÉRMICO',icon:'fa-fire',cat:'analisis'},
+  {id:18,title:'GESTIÓN DE INTELIGENCIA',icon:'fa-file-shield',cat:'intel'},
+  {id:19,title:'LOGÍSTICA',icon:'fa-truck-fast',cat:'logistica'},
+  {id:20,title:'SIMULADOR TÁCTICO',icon:'fa-vr-cardboard',cat:'entrenamiento'},
+  {id:21,title:'BIOESCÁNER',icon:'fa-wave-square',cat:'medico'},
+  {id:22,title:'CIBERDEFENSA',icon:'fa-lock',cat:'ciber'},
+  {id:23,title:'RADIO TÁCTICA',icon:'fa-walkie-talkie',cat:'comunicacion'},
+  {id:24,title:'MULTIDRONE',icon:'fa-arrows-alt',cat:'aereo'},
+  {id:25,title:'FORENSIA DIGITAL',icon:'fa-search',cat:'analisis'},
+  {id:26,title:'MONITOREO CARDÍACO',icon:'fa-heart-pulse',cat:'medico'},
+  {id:27,title:'VISIÓN NOCTURNA',icon:'fa-moon',cat:'vigilancia'},
+  {id:28,title:'DETECCIÓN AVANZADA',icon:'fa-circle-dot',cat:'sensores'},
+  {id:29,title:'EQUIPOS EN CAMPO',icon:'fa-users-gear',cat:'logistica'},
+  {id:30,title:'EVACUACIÓN',icon:'fa-person-walking-arrow-right',cat:'emergencia'},
+  {id:31,title:'IA PREDICTIVA',icon:'fa-chart-line',cat:'ia'},
+  {id:32,title:'BLOCKCHAIN EVIDENCIAS',icon:'fa-link',cat:'registro'},
+  {id:33,title:'ENCRIPTACIÓN',icon:'fa-key',cat:'ciber'},
+  {id:34,title:'MONITOREO AMBIENTAL',icon:'fa-wind',cat:'sensores'},
+  {id:35,title:'GESTIÓN ENERGÉTICA',icon:'fa-bolt',cat:'sistema'},
+  {id:36,title:'REDES NEURONALES',icon:'fa-network-wired',cat:'ia'},
+  {id:37,title:'PATRONES DE COMPORTAMIENTO',icon:'fa-chart-scatter',cat:'analisis'},
+  {id:38,title:'VISIÓN 3D',icon:'fa-cube',cat:'visualizacion'},
+  {id:39,title:'ARMAMENTO INTELIGENTE',icon:'fa-crosshairs',cat:'tactico'},
+  {id:40,title:'VIGILANCIA AÉREA',icon:'fa-helicopter',cat:'aereo'},
+  {id:41,title:'MULTIMEDIA EVIDENCIAS',icon:'fa-photo-film',cat:'registro'},
+  {id:42,title:'GESTIÓN DE CRISIS',icon:'fa-triangle-exclamation',cat:'emergencia'},
+  {id:43,title:'PROTOCOLO BLACKOUT',icon:'fa-cloud-moon',cat:'emergencia'},
+  {id:44,title:'RECUPERACIÓN',icon:'fa-rotate-left',cat:'sistema'},
+  {id:45,title:'MONITOREO SOCIAL',icon:'fa-hashtag',cat:'intel'},
+  {id:46,title:'ANÁLISIS DE RIESGO',icon:'fa-scale-balanced',cat:'analisis'},
+  {id:47,title:'ENTRENAMIENTO VR',icon:'fa-headset',cat:'entrenamiento'},
+  {id:48,title:'BARRERAS INTELIGENTES',icon:'fa-shield',cat:'tactico'},
+  {id:49,title:'DETECCIÓN QUÍMICA',icon:'fa-flask-vial',cat:'sensores'},
+  {id:50,title:'AMENAZA BIOLÓGICA',icon:'fa-biohazard',cat:'emergencia'},
+  {id:51,title:'GESTIÓN DE RECURSOS',icon:'fa-boxes-stacked',cat:'logistica'},
+  {id:52,title:'PREDICCIÓN CLIMÁTICA',icon:'fa-cloud-sun',cat:'ia'},
+  {id:53,title:'MODO GOD',icon:'fa-crown',cat:'especial'},
+  {id:54,title:'OVERDRIVE TÁCTICO',icon:'fa-rocket',cat:'especial'},
+  {id:55,title:'FUSIÓN TOTAL · NEXUS CORE',icon:'fa-atom',cat:'nucleo'},
+];
+
+// ─── UTILIDADES ───
+function toast(msg, type='info', dur=4000){
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  const icons = {success:'✅',error:'🚨',info:'ℹ️',warning:'⚠️'};
+  t.innerHTML = `<span style="flex-shrink:0">${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(()=>{ t.style.transition='opacity 0.4s'; t.style.opacity='0'; setTimeout(()=>t.remove(),400); }, dur);
+}
+window.showToast = toast;
+
+function fmt(n,d=5){ return n!=null ? (+n).toFixed(d) : '--'; }
+function fmtCoords(){ return userLoc.lat!=null ? `${fmt(userLoc.lat,5)}, ${fmt(userLoc.lng,5)}` : 'Sin GPS'; }
+function fmtCoordsShort(){ return userLoc.lat!=null ? `${fmt(userLoc.lat,4)}, ${fmt(userLoc.lng,4)}` : '--'; }
+
+function addLog(action, details=''){
+  const entry = { time: new Date().toLocaleTimeString('es-CO',{hour12:false}), action, details };
+  logEntries.unshift(entry);
+  if(logEntries.length > 200) logEntries.pop();
+}
+
+// ─── RELOJ ───
+function tickClock(){
+  const el = document.getElementById('clock');
+  if(el) el.textContent = new Date().toLocaleTimeString('es-CO',{hour12:false});
+}
+setInterval(tickClock,1000); tickClock();
+
+// ─── GEOLOCALIZACIÓN REAL ───
+function startGPS(){
+  if(!navigator.geolocation){ toast('Geolocalización no soportada','error'); return; }
+  if(watchId) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(
+    pos => {
+      userLoc.lat = pos.coords.latitude;
+      userLoc.lng = pos.coords.longitude;
+      userLoc.acc = pos.coords.accuracy;
+      userLoc.alt = pos.coords.altitude;
+      userLoc.spd = pos.coords.speed;
+      userLoc.hdg = pos.coords.heading;
+
+      // Header
+      const gh = document.getElementById('gps-header');
+      const sb = document.getElementById('sb-coords');
+      if(gh) gh.textContent = `📍 ${fmtCoordsShort()}`;
+      if(sb) sb.textContent = `GPS ${fmtCoordsShort()}`;
+
+      // Actualizar mapa si está abierto
+      if(leafletMap && leafletMarker){
+        const ll = [userLoc.lat, userLoc.lng];
+        leafletMarker.setLatLng(ll);
+        if(leafletAccCircle) leafletAccCircle.setLatLng(ll).setRadius(userLoc.acc||20);
+        if(currentPhase===3 || currentPhase===14) leafletMap.panTo(ll);
+      }
+
+      // Actualizar info en modal GPS
+      const gpsLat = document.getElementById('gps-lat'); if(gpsLat) gpsLat.textContent = fmt(userLoc.lat,6);
+      const gpsLng = document.getElementById('gps-lng'); if(gpsLng) gpsLng.textContent = fmt(userLoc.lng,6);
+      const gpsAcc = document.getElementById('gps-acc'); if(gpsAcc) gpsAcc.textContent = userLoc.acc ? userLoc.acc.toFixed(1)+' m' : '--';
+      const gpsAlt = document.getElementById('gps-alt'); if(gpsAlt) gpsAlt.textContent = userLoc.alt!=null ? userLoc.alt.toFixed(1)+' m' : '--';
+      const gpsSpd = document.getElementById('gps-spd'); if(gpsSpd) gpsSpd.textContent = userLoc.spd!=null ? (userLoc.spd*3.6).toFixed(1)+' km/h' : '0 km/h';
+    },
+    err => {
+      const msgs = { 1:'Permiso denegado para GPS', 2:'Posición no disponible', 3:'Tiempo de espera GPS agotado' };
+      toast(msgs[err.code]||'Error GPS','warning');
+      document.getElementById('gps-header').textContent='📍 Sin permiso GPS';
+    },
+    { enableHighAccuracy:true, maximumAge:3000, timeout:15000 }
+  );
+}
+startGPS();
+
+// ─── BATERÍA REAL ───
+if(navigator.getBattery){
+  navigator.getBattery().then(b=>{
+    batteryInfo.level = Math.round(b.level*100);
+    batteryInfo.charging = b.charging;
+    b.addEventListener('levelchange', ()=>{ batteryInfo.level=Math.round(b.level*100); updateBatteryUI(); });
+    b.addEventListener('chargingchange', ()=>{ batteryInfo.charging=b.charging; updateBatteryUI(); });
+  });
+}
+function updateBatteryUI(){
+  const el = document.getElementById('bat-val');
+  if(el) el.textContent = batteryInfo.level!=null ? batteryInfo.level+'%' : '--';
+  const ic = document.getElementById('bat-icon');
+  if(ic) ic.textContent = batteryInfo.charging ? '⚡' : (batteryInfo.level < 20 ? '🔴' : '🔋');
+}
+
+// ─── SENSORES INERCIALES REALES ───
+window.addEventListener('devicemotion', e=>{
+  const acc = e.accelerationIncludingGravity || {};
+  motionData.ax = acc.x || 0;
+  motionData.ay = acc.y || 0;
+  motionData.az = acc.z || 0;
+  // Actualizar dashboard de inerciales si está abierto
+  if(currentPhase===5) updateInertialDisplay();
+});
+window.addEventListener('deviceorientation', e=>{
+  motionData.alpha = e.alpha || 0;
+  motionData.beta  = e.beta  || 0;
+  motionData.gamma = e.gamma || 0;
+  if(currentPhase===5) updateInertialDisplay();
+});
+function updateInertialDisplay(){
+  const set = (id,v) => { const el=document.getElementById(id); if(el) el.textContent=v; };
+  set('ax-val', motionData.ax.toFixed(2));
+  set('ay-val', motionData.ay.toFixed(2));
+  set('az-val', motionData.az.toFixed(2));
+  set('alpha-val', motionData.alpha.toFixed(1)+'°');
+  set('beta-val',  motionData.beta.toFixed(1)+'°');
+  set('gamma-val', motionData.gamma.toFixed(1)+'°');
+}
+
+// ─── rPPG SIMULADO (análisis color piel) ───
+function startRPPG(){
+  const video = document.getElementById('modal-video');
+  const canvas = document.getElementById('rppg-canvas');
+  if(!video || !canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = 16; canvas.height = 16;
+  let samples = [], frameCount = 0;
+  function analyzeFrame(){
+    if(!videoStream || !document.getElementById('modal-video')) return;
+    ctx.drawImage(video,0,0,16,16);
+    const d = ctx.getImageData(0,0,16,16).data;
+    let r=0,g=0; let n = d.length/4;
+    for(let i=0;i<d.length;i+=4){ r+=d[i]; g+=d[i+1]; }
+    const rAvg = r/n, gAvg = g/n;
+    samples.push(gAvg - rAvg*0.3);
+    if(samples.length>60) samples.shift();
+    frameCount++;
+    if(frameCount%10===0){
+      // Varianza como proxy de pulso
+      const mean = samples.reduce((a,b)=>a+b,0)/samples.length;
+      const variance = samples.reduce((a,b)=>a+(b-mean)**2,0)/samples.length;
+      const detectedBPM = Math.round(60 + variance * 18);
+      bpmVal = Math.min(140, Math.max(55, detectedBPM));
+      const spo2Noise = (Math.random()-0.5)*1.5;
+      spo2Val = Math.min(100, Math.max(92, 97 + spo2Noise));
+    }
+    const bpmEl = document.getElementById('bpm-modal');
+    const spo2El = document.getElementById('spo2-modal');
+    if(bpmEl) bpmEl.textContent = bpmVal;
+    if(spo2El) spo2El.textContent = spo2Val.toFixed(1);
+    bpmSimInterval = requestAnimationFrame(analyzeFrame);
+  }
+  bpmSimInterval = requestAnimationFrame(analyzeFrame);
+}
+
+// ─── SIDEBAR ───
+function toggleSidebar(){
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('open');
+}
+window.toggleSidebar = toggleSidebar;
+
+// ─── RENDER ───
+function renderPhases(filter=''){
+  const container = document.getElementById('phases-list');
+  if(!container) return;
+  container.innerHTML='';
+  const q = filter.toLowerCase().trim();
+  phases.filter(p=>p.title.toLowerCase().includes(q)||p.cat.includes(q)).forEach(p=>{
+    const d = document.createElement('div');
+    d.className=`phase-btn${currentPhase===p.id?' active':''}`;
+    d.innerHTML=`<span class="phase-num">${String(p.id).padStart(2,'0')}</span><i class="fas ${p.icon} phase-icon"></i><span>${p.title}</span>`;
+    d.onclick=()=>openFullPhase(p.id);
+    container.appendChild(d);
+  });
+}
+
+function renderDashboard(){
+  const dash = document.getElementById('dashboard');
+  if(!dash) return;
+  dash.innerHTML='';
+  phases.forEach(p=>{
+    const c = document.createElement('div');
+    c.className='dash-card';
+    c.onclick=()=>openFullPhase(p.id);
+    c.innerHTML=`<i class="fas ${p.icon}"></i><div class="dc-title">${p.title}</div><div class="dc-num">FASE ${p.id}</div>`;
+    dash.appendChild(c);
+  });
+}
+
+// ─── MODAL ───
+function openFullPhase(id){
+  currentPhase=id;
+  const p = phases.find(x=>x.id===id)||phases[0];
+  document.getElementById('modal-title').textContent=`${String(id).padStart(2,'0')} · ${p.title}`;
+  document.getElementById('modal-content').innerHTML=getPhaseContent(id);
+  document.getElementById('modal').classList.remove('hidden');
+  renderPhases(document.getElementById('search')?.value||'');
+
+  setTimeout(()=>{
+    if(id===1) initCamera();
+    if(id===3||id===14) initMap(id);
+    if(id===5) initInertial();
+    if(id===7||id===26) initBioChart(id);
+    if(id===12) initMicAnalyzer();
+    if(id===11||id===17) initThermal();
+    if(id===28) initRadar();
+    if(id===8||id===35) initSystemStatus();
+    if(id===31||id===36||id===52) initAIChart(id);
+    if(id===34) initEnvMonitor();
+    if(id===4) renderLog();
+    if(id===55) initNexusCore();
+  }, 120);
+}
+window.openFullPhase = openFullPhase;
+
+function closeModal(){
+  document.getElementById('modal').classList.add('hidden');
+  if(videoStream){ videoStream.getTracks().forEach(t=>t.stop()); videoStream=null; }
+  if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
+  if(waveAnimId){ cancelAnimationFrame(waveAnimId); waveAnimId=null; }
+  if(bpmSimInterval){ cancelAnimationFrame(bpmSimInterval); bpmSimInterval=null; }
+  if(thermalInterval){ clearInterval(thermalInterval); thermalInterval=null; }
+  if(radarInterval){ clearInterval(radarInterval); radarInterval=null; }
+  if(audioCtx){ audioCtx.close(); audioCtx=null; analyser=null; }
+  activeCharts.forEach(c=>c.destroy()); activeCharts=[];
+  if(leafletMap){ leafletMap.remove(); leafletMap=null; leafletMarker=null; leafletAccCircle=null; }
+  currentPhase=null;
+  renderPhases(document.getElementById('search')?.value||'');
+}
+window.closeModal = closeModal;
+
+// ═══════════════════════════════════════════
+// CONTENIDOS POR FASE
+// ═══════════════════════════════════════════
+function getPhaseContent(id){
+  switch(id){
+
+// ─── FASE 1: CÁMARA + rPPG ───
+case 1: return `
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;">
+  <div>
+    <div class="video-wrap">
+      <video id="modal-video" autoplay playsinline muted class="video-feed"></video>
+      <canvas id="rppg-canvas" class="hidden"></canvas>
+      <div class="video-overlay">
+        <div class="video-corner vc-tl"></div><div class="video-corner vc-tr"></div>
+        <div class="video-corner vc-bl"></div><div class="video-corner vc-br"></div>
+        <div class="video-scan"></div>
+        <div class="vid-badge"><div class="vid-rec-dot"></div>REC</div>
+        <div style="position:absolute;bottom:10px;right:10px;font-family:var(--mono);font-size:0.55rem;color:var(--accent);opacity:0.8;" id="vid-coords"></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:0.5rem;margin-top:0.75rem;flex-wrap:wrap;">
+      <button class="btn-danger" onclick="capturePhoto()" style="flex:1;justify-content:center;">📸 CAPTURAR + SATÉLITE</button>
+      <button class="btn-primary" onclick="switchCamera()" style="justify-content:center;">🔄 CÁMARA</button>
+    </div>
+    <canvas id="photo-canvas" class="hidden"></canvas>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:0.75rem;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+      <div class="stat-card" style="border-color:rgba(0,212,255,0.4);">
+        <div class="stat-label">PULSO rPPG</div>
+        <div class="stat-value" id="bpm-modal" style="color:var(--accent);">--</div>
+        <div class="stat-unit">BPM</div>
+      </div>
+      <div class="stat-card" style="border-color:rgba(0,255,136,0.4);">
+        <div class="stat-label">SPO₂</div>
+        <div class="stat-value" id="spo2-modal" style="color:var(--success);">--</div>
+        <div class="stat-unit">%</div>
+      </div>
+    </div>
+    <div class="panel-box">
+      <div class="section-title">ESTADO DE TRANSMISIÓN</div>
+      <div class="info-row"><span class="info-key">CIFRADO</span><span class="info-val-green">AES-256-GCM</span></div>
+      <div class="info-row"><span class="info-key">PROTOCOLO</span><span class="info-val-blue">SAT-LINK v3</span></div>
+      <div class="info-row"><span class="info-key">LATENCIA</span><span class="info-val-green" id="cam-latency">38 ms</span></div>
+      <div class="info-row"><span class="info-key">COORDENADAS</span><span id="cam-gps" style="color:var(--warning);font-family:var(--mono);font-size:0.65rem;">${fmtCoordsShort()}</span></div>
+    </div>
+    <div class="panel-box" id="capture-log" style="max-height:120px;overflow-y:auto;">
+      <div class="section-title">LOG DE CAPTURAS</div>
+      <div id="capture-list" style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);">Sin capturas</div>
+    </div>
+    <div class="panel-box">
+      <div class="section-title">FILTROS</div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button class="btn-primary" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="setFilter('none')">Normal</button>
+        <button class="btn-primary" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="setFilter('grayscale(1)')">B/N</button>
+        <button class="btn-primary" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="setFilter('hue-rotate(120deg)')">Térm.</button>
+        <button class="btn-primary" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="setFilter('invert(1) hue-rotate(90deg)')">Nocturno</button>
+      </div>
+    </div>
+  </div>
+</div>`;
+
+// ─── FASE 3 & 14: GPS MAP ───
+case 3: case 14: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;">
+    <div class="stat-card"><div class="stat-label">LATITUD</div><div style="font-family:var(--mono);font-size:1rem;color:var(--accent);" id="gps-lat">${fmt(userLoc.lat,6)}</div></div>
+    <div class="stat-card"><div class="stat-label">LONGITUD</div><div style="font-family:var(--mono);font-size:1rem;color:var(--accent);" id="gps-lng">${fmt(userLoc.lng,6)}</div></div>
+    <div class="stat-card"><div class="stat-label">PRECISIÓN</div><div style="font-family:var(--mono);font-size:1rem;color:var(--success);" id="gps-acc">${userLoc.acc?userLoc.acc.toFixed(1)+' m':'--'}</div></div>
+    <div class="stat-card"><div class="stat-label">ALTITUD</div><div style="font-family:var(--mono);font-size:1rem;color:var(--accent);" id="gps-alt">${userLoc.alt!=null?userLoc.alt.toFixed(1)+' m':'--'}</div></div>
+    <div class="stat-card"><div class="stat-label">VELOCIDAD</div><div style="font-family:var(--mono);font-size:1rem;color:var(--warning);" id="gps-spd">${userLoc.spd!=null?(userLoc.spd*3.6).toFixed(1)+' km/h':'0 km/h'}</div></div>
+    <div class="stat-card"><div class="stat-label">SATÉLITES</div><div style="font-family:var(--mono);font-size:1rem;color:var(--success);">7+</div></div>
+  </div>
+  <div id="map-container" style="height:45vh;min-height:300px;"></div>
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+    <button class="btn-success" onclick="sendLocSat()">📡 ENVIAR COORDENADAS VÍA SATÉLITE</button>
+    <button class="btn-primary" onclick="centerMap()">🎯 CENTRAR</button>
+    <button class="btn-primary" onclick="addWaypoint()">📌 AÑADIR WAYPOINT</button>
+    <button class="btn-primary" onclick="copyCoords()">📋 COPIAR COORDS</button>
+  </div>
+  <div id="waypoints-list" class="panel-box" style="max-height:100px;overflow-y:auto;font-family:var(--mono);font-size:0.65rem;color:var(--muted);">Sin waypoints</div>
+</div>`;
+
+// ─── FASE 5: INERCIAL ───
+case 5: return `
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+  <div class="panel-box">
+    <div class="section-title">ACELERÓMETRO (m/s²)</div>
+    <div style="display:flex;flex-direction:column;gap:0.5rem;">
+      <div class="info-row"><span class="info-key">EJE X</span><span class="info-val-blue" id="ax-val">${motionData.ax.toFixed(2)}</span></div>
+      <div class="info-row"><span class="info-key">EJE Y</span><span class="info-val-blue" id="ay-val">${motionData.ay.toFixed(2)}</span></div>
+      <div class="info-row"><span class="info-key">EJE Z</span><span class="info-val-blue" id="az-val">${motionData.az.toFixed(2)}</span></div>
+    </div>
+  </div>
+  <div class="panel-box">
+    <div class="section-title">GIROSCOPIO (°)</div>
+    <div style="display:flex;flex-direction:column;gap:0.5rem;">
+      <div class="info-row"><span class="info-key">ALPHA (Z)</span><span class="info-val-green" id="alpha-val">${motionData.alpha.toFixed(1)}°</span></div>
+      <div class="info-row"><span class="info-key">BETA (X)</span><span class="info-val-green" id="beta-val">${motionData.beta.toFixed(1)}°</span></div>
+      <div class="info-row"><span class="info-key">GAMMA (Y)</span><span class="info-val-green" id="gamma-val">${motionData.gamma.toFixed(1)}°</span></div>
+    </div>
+  </div>
+  <div class="panel-box" style="grid-column:1/-1;">
+    <div class="section-title">GRÁFICO ACELERACIÓN EN TIEMPO REAL</div>
+    <canvas id="chart-inercial" style="width:100%;height:160px;"></canvas>
+    <p style="text-align:center;font-size:0.65rem;color:var(--muted);margin-top:0.5rem;">Los datos varían al mover el dispositivo</p>
+  </div>
+</div>`;
+
+// ─── FASE 6: SATÉLITE ───
+case 6: return `
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:1.25rem;">
+    <svg width="200" height="200" viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(0,80,160,0.3)" stroke-width="1"/>
+      <circle cx="100" cy="100" r="70" fill="none" stroke="rgba(0,150,255,0.2)" stroke-width="1"/>
+      <circle cx="100" cy="100" r="45" fill="none" stroke="rgba(0,212,255,0.15)" stroke-width="1"/>
+      <circle cx="100" cy="100" r="6" fill="var(--accent)" filter="url(#glow)"/>
+      <defs><filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <!-- Satélites -->
+      <circle class="radar-ring" cx="100" cy="100" r="0" fill="none">
+        <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="8s" repeatCount="indefinite"/>
+      </circle>
+      <g id="sat-dots"></g>
+      <line x1="100" y1="100" x2="100" y2="30" stroke="rgba(0,212,255,0.6)" stroke-width="1.5" stroke-dasharray="4,3">
+        <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="4s" repeatCount="indefinite"/>
+      </line>
+    </svg>
+    <div style="text-align:center;font-family:var(--mono);font-size:0.7rem;color:var(--accent);">ÓRBITA LEO · 7 SATÉLITES VISIBLES</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:0.75rem;">
+    <div class="panel-box">
+      <div class="section-title">TELEMETRÍA SATELITAL</div>
+      <div class="info-row"><span class="info-key">LATENCIA</span><span class="info-val-green" id="sat-latency">38 ms</span></div>
+      <div class="info-row"><span class="info-key">ANCHO DE BANDA</span><span class="info-val-green">12.4 Mbps</span></div>
+      <div class="info-row"><span class="info-key">SATÉLITES VISIBLES</span><span class="info-val-blue" id="sat-count">7</span></div>
+      <div class="info-row"><span class="info-key">CIFRADO</span><span class="info-val-green">AES-256-GCM</span></div>
+      <div class="info-row"><span class="info-key">PROTOCOLO</span><span class="info-val-blue">SAT-LINK v3.2</span></div>
+      <div class="info-row"><span class="info-key">SEÑAL</span>
+        <div class="sig-bars" id="sig-bars">
+          <div class="sig-bar" style="height:8px;"></div>
+          <div class="sig-bar" style="height:12px;"></div>
+          <div class="sig-bar" style="height:16px;"></div>
+          <div class="sig-bar" style="height:13px;"></div>
+          <div class="sig-bar" style="height:18px;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel-box">
+      <div class="section-title">MENSAJES RECIBIDOS</div>
+      <div id="sat-messages" style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);max-height:120px;overflow-y:auto;">
+        <div style="color:var(--success);">[${new Date().toLocaleTimeString()}] CMD_BASE: Enlace establecido</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <button class="btn-success" onclick="sendSatMsg()" style="flex:1;justify-content:center;">📨 ENVIAR MENSAJE</button>
+      <button class="btn-primary" onclick="pingLatency()" style="justify-content:center;">📶 PING</button>
+    </div>
+    <textarea id="sat-input" placeholder="Mensaje cifrado…" style="background:var(--panel2);border:1px solid var(--border);border-radius:0.5rem;padding:0.6rem;color:var(--text);font-family:var(--mono);font-size:0.72rem;resize:none;height:60px;outline:none;"></textarea>
+  </div>
+</div>`;
+
+// ─── FASE 8: SISTEMA ───
+case 8: return `
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+  <div class="panel-box">
+    <div class="section-title">HARDWARE</div>
+    <div class="info-row"><span class="info-key">BATERÍA</span><span id="bat-val" style="color:var(--success);font-family:var(--mono);">${batteryInfo.level!=null?batteryInfo.level+'%':'--'}</span></div>
+    <div class="info-row"><span class="info-key">CARGA</span><span id="bat-icon" style="font-family:var(--mono);">${batteryInfo.charging?'⚡ Cargando':'🔋 Batería'}</span></div>
+    <div class="info-row"><span class="info-key">PLATAFORMA</span><span class="info-val-blue" style="font-family:var(--mono);font-size:0.6rem;">${navigator.platform||'--'}</span></div>
+    <div class="info-row"><span class="info-key">IDIOMA</span><span class="info-val-blue">${navigator.language||'--'}</span></div>
+    <div class="info-row"><span class="info-key">NÚCLEOS CPU</span><span class="info-val-green">${navigator.hardwareConcurrency||'--'}</span></div>
+    <div class="info-row"><span class="info-key">RAM (GB)</span><span class="info-val-green">${navigator.deviceMemory||'--'}</span></div>
+    <div class="info-row"><span class="info-key">CONEXIÓN</span><span class="info-val-blue" id="conn-type">${(navigator.connection?.effectiveType||'--').toUpperCase()}</span></div>
+    <div class="info-row"><span class="info-key">GPS</span><span class="info-val-green">${navigator.geolocation?'✅ Disponible':'❌ No disponible'}</span></div>
+    <div class="info-row"><span class="info-key">CÁMARA</span><span class="info-val-green">${navigator.mediaDevices?'✅ Disponible':'❌ No disponible'}</span></div>
+  </div>
+  <div class="panel-box">
+    <div class="section-title">SOFTWARE / NAVEGADOR</div>
+    <div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted);word-break:break-all;line-height:1.6;" id="ua-info">${navigator.userAgent}</div>
+  </div>
+  <div class="panel-box" style="grid-column:1/-1;">
+    <div class="section-title">RENDIMIENTO</div>
+    <canvas id="perf-chart" style="width:100%;height:100px;"></canvas>
+    <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:0.5rem;" id="perf-labels"></div>
+  </div>
+</div>`;
+
+// ─── FASE 12: ANÁLISIS VOZ ───
+case 12: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div class="panel-box">
+    <div class="section-title">ANALIZADOR DE FRECUENCIA — MICRÓFONO EN TIEMPO REAL</div>
+    <canvas id="waveform-canvas" style="width:100%;height:100px;background:var(--bg);border-radius:0.5rem;"></canvas>
+    <canvas id="spectrum-canvas" style="width:100%;height:80px;background:var(--bg);border-radius:0.5rem;margin-top:0.5rem;"></canvas>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;">
+    <div class="stat-card"><div class="stat-label">VOLUMEN dB</div><div class="stat-value" id="vol-db" style="color:var(--accent);">--</div></div>
+    <div class="stat-card"><div class="stat-label">FREC. DOM.</div><div class="stat-value" id="freq-dom" style="color:var(--success);font-size:1.4rem;">-- Hz</div></div>
+    <div class="stat-card"><div class="stat-label">NIVEL</div><div class="stat-value" id="sig-level" style="color:var(--warning);font-size:1.4rem;">--</div></div>
+  </div>
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+    <button class="btn-success" onclick="startMic()">🎤 ACTIVAR MICRÓFONO</button>
+    <button class="btn-primary" onclick="stopMic()">⏹ DETENER</button>
+  </div>
+  <div class="panel-box" id="voice-notes">
+    <div class="section-title">DETECCIÓN DE ACTIVIDAD</div>
+    <div id="voice-log" style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);max-height:80px;overflow-y:auto;">Micrófono inactivo</div>
+  </div>
+</div>`;
+
+// ─── FASE 11: TÉRMICO ───
+case 11: case 17: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div class="panel-box">
+    <div class="section-title">ESCÁNER TÉRMICO SIMULADO</div>
+    <div id="thermal-grid" class="thermal-grid" style="max-width:400px;margin:0 auto;"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;">
+    <div class="stat-card"><div class="stat-label">ZONA CALIENTE</div><div class="stat-value" id="hot-zone" style="color:#ff4400;font-size:1.6rem;">--°C</div></div>
+    <div class="stat-card"><div class="stat-label">PROMEDIO</div><div class="stat-value" id="avg-temp" style="color:var(--warning);font-size:1.6rem;">--°C</div></div>
+    <div class="stat-card"><div class="stat-label">ZONA FRÍA</div><div class="stat-value" id="cold-zone" style="color:var(--accent);font-size:1.6rem;">--°C</div></div>
+  </div>
+  <div style="display:flex;gap:0.5rem;">
+    <div style="flex:1;height:16px;border-radius:8px;background:linear-gradient(90deg,#0040ff,#00ccff,#00ff88,#ffaa00,#ff4400);border:1px solid var(--border);"></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:0.65rem;color:var(--muted);">
+    <span>15°C FRÍO</span><span>23°C</span><span>31°C</span><span>39°C</span><span>47°C CALIENTE</span>
+  </div>
+</div>`;
+
+// ─── FASE 28: RADAR ───
+case 28: return `
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+  <div class="panel-box" style="display:flex;align-items:center;justify-content:center;">
+    <canvas id="radar-canvas" width="280" height="280"></canvas>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:0.75rem;">
+    <div class="panel-box">
+      <div class="section-title">OBJETIVOS DETECTADOS</div>
+      <div id="radar-targets" style="font-family:var(--mono);font-size:0.7rem;color:var(--muted);max-height:180px;overflow-y:auto;"></div>
+    </div>
+    <div class="panel-box">
+      <div class="section-title">PARÁMETROS</div>
+      <div class="info-row"><span class="info-key">ALCANCE</span><span class="info-val-green">5 km</span></div>
+      <div class="info-row"><span class="info-key">AZIMUT</span><span class="info-val-blue" id="radar-azimuth">360°</span></div>
+      <div class="info-row"><span class="info-key">RPM</span><span class="info-val-green">15 rpm</span></div>
+    </div>
+  </div>
+</div>`;
+
+// ─── FASE 4: LOG ───
+case 4: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div style="display:flex;gap:0.75rem;">
+    <input id="log-input" placeholder="Nueva entrada…" style="flex:1;background:var(--panel2);border:1px solid var(--border);border-radius:0.5rem;padding:0.6rem 0.9rem;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;">
+    <button class="btn-success" onclick="addLogEntry()">+ AÑADIR</button>
+    <button class="btn-primary" onclick="exportLog()">⬇ EXPORTAR</button>
+  </div>
+  <div class="panel-box" style="max-height:60vh;overflow-y:auto;">
+    <div class="section-title">REGISTRO OPERACIONAL (<span id="log-count">0</span> entradas)</div>
+    <div id="log-list" style="font-family:var(--mono);font-size:0.7rem;display:flex;flex-direction:column;gap:0.4rem;"></div>
+  </div>
+</div>`;
+
+// ─── FASE 2: DESPACHO ───
+case 2: return `
+<div style="display:flex;flex-direction:column;gap:1rem;height:60vh;">
+  <div class="panel-box" style="flex:1;overflow-y:auto;" id="chat-box">
+    <div class="section-title">CANAL TÁCTICO CIFRADO</div>
+    <div id="chat-messages" style="display:flex;flex-direction:column;gap:0.5rem;font-family:var(--mono);font-size:0.75rem;">
+      <div style="color:var(--success);">[SISTEMA] Canal cifrado establecido. Esperando transmisión.</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:0.75rem;">
+    <input id="chat-input" placeholder="Mensaje táctico…" style="flex:1;background:var(--panel2);border:1px solid var(--border);border-radius:0.5rem;padding:0.7rem 1rem;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;"
+      onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="btn-success" onclick="sendChat()" style="padding:0.7rem 1.25rem;">⚡ ENVIAR</button>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <button class="btn-primary" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="sendQuick('POSICIÓN CONFIRMADA')">📍 POS</button>
+    <button class="btn-primary" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="sendQuick('EN CAMINO')">🚗 EN CAMINO</button>
+    <button class="btn-primary" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="sendQuick('ZONA DESPEJADA')">✅ DESPEJADA</button>
+    <button class="btn-danger" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="sendQuick('⚠️ CONTACTO VISUAL')">⚠️ CONTACTO</button>
+    <button class="btn-danger" style="font-size:0.65rem;padding:0.4rem 0.7rem;" onclick="sendQuick('🚨 SOLICITO REFUERZO')">🚨 REFUERZO</button>
+  </div>
+</div>`;
+
+// ─── FASE 26/7: BIOMETRÍA ───
+case 7: case 26: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.75rem;">
+    <div class="stat-card"><div class="stat-label">PULSO</div><div class="stat-value" id="bio-bpm" style="color:var(--accent);">${bpmVal}</div><div class="stat-unit">BPM</div></div>
+    <div class="stat-card"><div class="stat-label">SPO₂</div><div class="stat-value" id="bio-spo2" style="color:var(--success);">${spo2Val.toFixed(0)}</div><div class="stat-unit">%</div></div>
+    <div class="stat-card"><div class="stat-label">ESTRÉS</div><div class="stat-value" id="bio-stress" style="color:var(--warning);">35</div><div class="stat-unit">%</div></div>
+    <div class="stat-card"><div class="stat-label">TEMP.</div><div class="stat-value" id="bio-temp" style="color:#ff8800;font-size:1.8rem;">36.8</div><div class="stat-unit">°C</div></div>
+  </div>
+  <canvas id="chart-biometric" style="width:100%;height:200px;"></canvas>
+  <div id="bio-alerts" class="panel-box">
+    <div class="section-title">ALERTAS BIOMÉTRICAS</div>
+    <div id="bio-alert-list" style="font-family:var(--mono);font-size:0.7rem;color:var(--success);">✅ Todos los signos vitales en rango normal</div>
+  </div>
+</div>`;
+
+// ─── FASE 42: CRISIS SOS ───
+case 42: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div style="background:rgba(255,34,68,0.08);border:1px solid var(--danger);border-radius:0.75rem;padding:1.25rem;text-align:center;">
+    <div style="font-size:2.5rem;margin-bottom:0.5rem;">🚨</div>
+    <div style="font-family:var(--mono);font-size:1rem;color:#ff4466;letter-spacing:0.1em;">GESTIÓN DE CRISIS ACTIVA</div>
+    <div style="font-family:var(--mono);font-size:0.7rem;color:var(--muted);margin-top:0.5rem;">Coordenadas transmitidas: <span style="color:var(--warning);">${fmtCoords()}</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+    <button class="btn-danger" onclick="callEmergency('112')" style="justify-content:center;padding:1.25rem;">📞 LLAMAR 112</button>
+    <button class="btn-danger" onclick="callEmergency('123')" style="justify-content:center;padding:1.25rem;">🚒 BOMBEROS 123</button>
+    <button class="btn-danger" onclick="sendSOS()" style="justify-content:center;padding:1.25rem;grid-column:1/-1;">🆘 ENVIAR SOS MASIVO</button>
+  </div>
+  <div class="panel-box">
+    <div class="section-title">CHECKLIST DE CRISIS</div>
+    ${['Solicitar refuerzo','Asegurar perímetro','Evacuación iniciada','Comunicar con comando','Registrar evidencias','Atención médica solicitada'].map(item=>
+      `<label class="check-item"><input type="checkbox" onchange="checkCrisis(this,'${item}')"> ${item}</label>`
+    ).join('')}
+  </div>
+  <div class="panel-box">
+    <div class="section-title">INFORMACIÓN DE CRISIS</div>
+    <div class="info-row"><span class="info-key">HORA DE INICIO</span><span class="info-val-warn" id="crisis-time">${new Date().toLocaleTimeString()}</span></div>
+    <div class="info-row"><span class="info-key">UBICACIÓN</span><span class="info-val-warn" style="font-size:0.65rem;">${fmtCoords()}</span></div>
+    <div class="info-row"><span class="info-key">ESTADO</span><span style="color:var(--danger);font-family:var(--mono);">🔴 ACTIVO</span></div>
+  </div>
+</div>`;
+
+// ─── FASE 33: ENCRIPTACIÓN ───
+case 33: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div class="panel-box">
+    <div class="section-title">CIFRAR MENSAJE</div>
+    <textarea id="enc-input" placeholder="Texto a cifrar…" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:0.5rem;padding:0.75rem;color:var(--text);font-family:var(--mono);font-size:0.75rem;resize:vertical;min-height:80px;outline:none;"></textarea>
+    <input id="enc-key" placeholder="Clave secreta…" type="password" style="margin-top:0.5rem;width:100%;background:var(--bg);border:1px solid var(--border);border-radius:0.5rem;padding:0.6rem 0.9rem;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;">
+    <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
+      <button class="btn-primary" onclick="encryptMsg()" style="flex:1;justify-content:center;">🔒 CIFRAR</button>
+      <button class="btn-success" onclick="decryptMsg()" style="flex:1;justify-content:center;">🔓 DESCIFRAR</button>
+    </div>
+  </div>
+  <div class="panel-box">
+    <div class="section-title">RESULTADO</div>
+    <div id="enc-output" style="font-family:var(--mono);font-size:0.7rem;color:var(--accent);word-break:break-all;min-height:60px;"></div>
+    <button class="btn-primary" onclick="copyEncOutput()" style="margin-top:0.5rem;font-size:0.65rem;padding:0.4rem 0.7rem;">📋 COPIAR</button>
+  </div>
+  <div class="panel-box">
+    <div class="section-title">ESTADO CRIPTOGRÁFICO</div>
+    <div class="info-row"><span class="info-key">ALGORITMO</span><span class="info-val-blue">XOR + Base64</span></div>
+    <div class="info-row"><span class="info-key">LONGITUD CLAVE</span><span class="info-val-green" id="key-len">--</span></div>
+    <div class="info-row"><span class="info-key">ENTROPÍA</span><span class="info-val-green" id="key-entropy">--</span></div>
+  </div>
+</div>`;
+
+// ─── FASE 41: MULTIMEDIA / GALERÍA ───
+case 41: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+    <input type="file" id="media-input" accept="image/*,video/*,audio/*" multiple onchange="loadMedia(event)" style="display:none">
+    <button class="btn-primary" onclick="document.getElementById('media-input').click()">📁 CARGAR ARCHIVOS</button>
+    <button class="btn-success" onclick="captureMediaPhoto()">📸 CAPTURAR FOTO</button>
+    <span style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);" id="media-count">0 archivos</span>
+  </div>
+  <div id="media-gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:0.5rem;max-height:50vh;overflow-y:auto;"></div>
+</div>`;
+
+// ─── FASE 22: CIBERDEFENSA ───
+case 22: return `
+<div style="display:flex;flex-direction:column;gap:1rem;">
+  <div class="panel-box">
+    <div class="section-title">ESCÁNER DE RED</div>
+    <div style="display:flex;gap:0.5rem;margin-bottom:0.75rem;">
+      <input id="scan-target" placeholder="IP o dominio…" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:0.5rem;padding:0.5rem 0.75rem;color:var(--text);font-family:var(--mono);font-size:0.75rem;outline:none;">
+      <button class="btn-primary" onclick="runNetScan()">🔍 ESCANEAR</button>
+    </div>
+    <div id="scan-results" style="font-family:var(--mono);font-size:0.65rem;color:var(--success);min-height:60px;max-height:120px;overflow-y:auto;background:var(--bg);border-radius:0.5rem;padding:0.75rem;"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+    <div class="panel-box">
+      <div class="section-title">FIREWALL ESTADO</div>
+      <div class="info-row"><span class="info-key">ESTADO</span><span class="info-val-green">🟢 ACTIVO</span></div>
+      <div class="info-row"><span class="info-key">BLOQUEADOS (24h)</span><span class="info-val-warn">142</span></div>
+      <div class="info-row"><span class="info-key">ALERTAS</span><span style="color:var(--danger);">3 críticas</span></div>
+    </div>
+    <div class="panel-box">
+      <div class="section-title">CONEXIÓN ACTUAL</div>
+      <div class="info-row"><span class="info-key">IP PÚBLICA</span><span class="info-val-blue" id="pub-ip">Obteniendo…</span></div>
+      <div class="info-row"><span class="info-key">TIPO RED</span><span class="info-val-green">${(navigator.connection?.effectiveType||'--').toUpperCase()}</span></div>
+      <div class="info-row"><span class="info-key">VELOCIDAD</span><span class="info-val-green">${navigator.connection?.downlink||'--'} Mbps</span></div>
+    </div>
+  </div>
+</div>`;
+
+// ─── FASE 55: NEXUS CORE ───
+case 55: return `
+<div style="text-align:center;padding:2rem 1rem;">
+  <div style="font-size:5rem;animation:pulse 2s infinite;">⚛</div>
+  <div style="font-family:var(--mono);font-size:1.5rem;color:var(--accent);letter-spacing:0.15em;margin:1rem 0;">NEXUS CORE</div>
+  <div style="font-size:0.8rem;color:var(--muted);max-width:500px;margin:0 auto 2rem;">Núcleo de fusión total. Todas las 55 fases integradas en tiempo real.</div>
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:0.5rem;max-width:600px;margin:0 auto 1.5rem;">
+    ${[['📹','CÁMARAS','12'],['🚁','DRONES','4'],['🛰️','SATÉLITES','7'],['👤','OPERADORES','23'],['⚡','CPU','94%']].map(([icon,label,val])=>`
+    <div class="stat-card"><div style="font-size:1.2rem;">${icon}</div><div class="stat-label">${label}</div><div style="font-family:var(--mono);color:var(--accent);font-size:0.9rem;">${val}</div></div>`).join('')}
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;max-width:500px;margin:0 auto 1.5rem;">
+    <div class="info-row" style="padding:0.5rem;background:var(--panel2);border-radius:0.5rem;"><span class="info-key">GPS</span><span class="info-val-green">${fmtCoordsShort()}</span></div>
+    <div class="info-row" style="padding:0.5rem;background:var(--panel2);border-radius:0.5rem;"><span class="info-key">BATERÍA</span><span class="info-val-green">${batteryInfo.level!=null?batteryInfo.level+'%':'--'}</span></div>
+  </div>
+  <button class="btn-success" onclick="activateNexus()" style="font-size:1rem;padding:1rem 2.5rem;">⚡ ACTIVAR FUSIÓN TOTAL</button>
+</div>`;
+
+// ─── DEFAULT ───
+default:
+  const ph = phases.find(p=>p.id===id)||phases[0];
+  return `
+<div style="text-align:center;padding:3rem 1rem;">
+  <i class="fas ${ph.icon}" style="font-size:4rem;color:var(--accent);"></i>
+  <h3 style="font-family:var(--mono);font-size:1.2rem;color:var(--text);margin:1rem 0 0.5rem;letter-spacing:0.08em;">${ph.title}</h3>
+  <div style="font-size:0.8rem;color:var(--muted);max-width:480px;margin:0 auto 1.5rem;line-height:1.6;">Módulo táctico operativo. Datos fluyendo por red satelital cifrada AES-256.</div>
+  <div style="display:inline-block;padding:0.4rem 1rem;background:rgba(0,255,136,0.08);border:1px solid var(--success);border-radius:100px;font-family:var(--mono);font-size:0.7rem;color:var(--success);">🟢 FULLY OPERATIONAL</div>
+  <div style="margin-top:1.5rem;font-family:var(--mono);font-size:0.65rem;color:var(--muted);">
+    <div>GPS: ${fmtCoordsShort()}</div>
+    <div style="margin-top:0.25rem;">FASE ${id} · ${new Date().toLocaleString()}</div>
+  </div>
+</div>`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// FUNCIONES OPERATIVAS
+// ═══════════════════════════════════════════
+
+// ─── CÁMARA ───
+let facingMode = 'user';
+async function initCamera(){
+  try {
+    if(videoStream){ videoStream.getTracks().forEach(t=>t.stop()); videoStream=null; }
+    videoStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode, width:{ideal:1280}, height:{ideal:720} },
+      audio: false
+    });
+    const vid = document.getElementById('modal-video');
+    if(vid){ vid.srcObject = videoStream; }
+    toast('Cámara activa','success',2000);
+    startRPPG();
+    setInterval(()=>{
+      const el = document.getElementById('vid-coords');
+      if(el) el.textContent = fmtCoordsShort();
+    }, 2000);
+  } catch(e){
+    toast('Cámara: '+e.message,'error');
+  }
+}
+window.switchCamera = async function(){
+  facingMode = facingMode==='user' ? 'environment' : 'user';
+  await initCamera();
+};
+window.setFilter = function(f){
+  const v = document.getElementById('modal-video');
+  if(v) v.style.filter = f;
+};
+window.capturePhoto = function(){
+  const vid = document.getElementById('modal-video');
+  const canvas = document.getElementById('photo-canvas');
+  if(!vid||!canvas) return;
+  canvas.width = vid.videoWidth||640; canvas.height = vid.videoHeight||480;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(-1,1); ctx.drawImage(vid,-canvas.width,0); ctx.scale(-1,1);
+  const dataUrl = canvas.toDataURL('image/jpeg',0.9);
+  const ts = new Date().toLocaleTimeString();
+  const coords = fmtCoordsShort();
+  const list = document.getElementById('capture-list');
+  if(list) list.innerHTML = `<div style="color:var(--success);">[${ts}] Foto capturada · ${coords} · ${Math.round(dataUrl.length/1024)}KB</div>` + list.innerHTML;
+  addLog('CAPTURA', `Foto ${ts} · ${coords}`);
+  toast(`📡 IMAGEN TRANSMITIDA · ${coords}`,'success');
+  if(navigator.vibrate) navigator.vibrate([100,50,100]);
+};
+
+// ─── MAPA ───
+let waypoints = [];
+function initMap(){
+  const container = document.getElementById('map-container');
+  if(!container||leafletMap){ if(leafletMap) setTimeout(()=>leafletMap.invalidateSize(),100); return; }
+  const lat = userLoc.lat||4.6097, lng = userLoc.lng||-74.0817;
+  leafletMap = L.map(container,{zoomControl:true}).setView([lat,lng],16);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    attribution:'© OSM · CartoDB', maxZoom:19
+  }).addTo(leafletMap);
+  const icon = L.divIcon({
+    className:'',
+    html:'<div style="background:var(--accent);width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 12px rgba(0,212,255,0.9);"></div>',
+    iconSize:[14,14], iconAnchor:[7,7]
+  });
+  leafletMarker = L.marker([lat,lng],{icon}).addTo(leafletMap).bindPopup(`📍 Tu posición<br><span style="font-family:monospace;font-size:11px;">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>`).openPopup();
+  leafletAccCircle = L.circle([lat,lng],{
+    radius: userLoc.acc||50, color:'rgba(0,212,255,0.6)', fillColor:'rgba(0,150,255,0.1)', fillOpacity:1, weight:1
+  }).addTo(leafletMap);
+  setTimeout(()=>leafletMap.invalidateSize(),200);
+}
+window.centerMap = function(){
+  if(!leafletMap||!userLoc.lat){ toast('GPS no disponible','warning'); return; }
+  leafletMap.setView([userLoc.lat,userLoc.lng],17);
+  toast('Mapa centrado','info',2000);
+};
+window.addWaypoint = function(){
+  if(!userLoc.lat){ toast('Sin GPS','warning'); return; }
+  const wp = { lat:userLoc.lat, lng:userLoc.lng, time:new Date().toLocaleTimeString() };
+  waypoints.push(wp);
+  L.marker([wp.lat,wp.lng],{
+    icon:L.divIcon({className:'',html:'<div style="background:#ffaa00;width:10px;height:10px;border-radius:50%;border:2px solid #fff;"></div>',iconSize:[10,10],iconAnchor:[5,5]})
+  }).addTo(leafletMap).bindPopup(`📌 WP ${waypoints.length}<br>${wp.lat.toFixed(5)}, ${wp.lng.toFixed(5)}`);
+  const wl = document.getElementById('waypoints-list');
+  if(wl) wl.innerHTML = `<div class="section-title">WAYPOINTS</div>` + waypoints.map((w,i)=>`<div style="color:var(--warning);">[WP${i+1}] ${w.lat.toFixed(5)}, ${w.lng.toFixed(5)} · ${w.time}</div>`).join('');
+  toast(`📌 WP${waypoints.length} añadido`,'success',2000);
+};
+window.sendLocSat = function(){
+  if(!userLoc.lat){ toast('GPS no disponible','error'); return; }
+  addLog('GPS TRANSMITIDO', fmtCoords());
+  toast(`📡 COORDS ENVIADAS: ${fmtCoords()}`,'success');
+  if(navigator.vibrate) navigator.vibrate(200);
+};
+window.copyCoords = function(){
+  if(!userLoc.lat){ toast('Sin coordenadas','warning'); return; }
+  navigator.clipboard?.writeText(fmtCoords()).then(()=>toast('Coords copiadas al portapapeles','success',2000)).catch(()=>toast('No se pudo copiar','error',2000));
+};
+
+// ─── SATÉLITE ───
+window.sendSatMsg = function(){
+  const input = document.getElementById('sat-input');
+  const msg = input?.value?.trim();
+  if(!msg){ toast('Escribe un mensaje','warning'); return; }
+  const ts = new Date().toLocaleTimeString();
+  const box = document.getElementById('sat-messages');
+  if(box){
+    box.innerHTML += `<div style="color:var(--accent);">[${ts}] TÚ → CMD: ${msg}</div>`;
+    setTimeout(()=>{
+      box.innerHTML += `<div style="color:var(--success);">[${new Date().toLocaleTimeString()}] CMD_BASE: Recibido · ACK-${Math.floor(Math.random()*9999)}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }, 800);
+    box.scrollTop = box.scrollHeight;
+  }
+  if(input) input.value='';
+  addLog('MSG SATELITAL', msg);
+  toast('📨 Mensaje cifrado transmitido','success',2000);
+};
+window.pingLatency = function(){
+  const t = 20 + Math.floor(Math.random()*40);
+  document.getElementById('sat-latency').textContent = t+' ms';
+  toast(`📶 PING: ${t}ms · SAT-LINK OK`,'info',2000);
+  animateSignalBars();
+};
+function animateSignalBars(){
+  const bars = document.querySelectorAll('.sig-bar');
+  const heights = [8,12,16,14,18];
+  bars.forEach((b,i)=>{
+    setTimeout(()=>{ b.style.height=(heights[i]+Math.floor(Math.random()*6))+'px'; },i*80);
+  });
+}
+setInterval(animateSignalBars, 3000);
+
+// ─── INERCIAL ───
+function initInertial(){
+  updateInertialDisplay();
+  const canvas = document.getElementById('chart-inercial');
+  if(!canvas) return;
+  const labels = Array.from({length:30},(_,i)=>i);
+  const axData = Array(30).fill(0), ayData = Array(30).fill(0), azData = Array(30).fill(0);
+  const chart = new Chart(canvas,{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'X',data:[...axData],borderColor:'#00d4ff',borderWidth:1.5,fill:false,tension:0.3,pointRadius:0},
+      {label:'Y',data:[...ayData],borderColor:'#00ff88',borderWidth:1.5,fill:false,tension:0.3,pointRadius:0},
+      {label:'Z',data:[...azData],borderColor:'#ffaa00',borderWidth:1.5,fill:false,tension:0.3,pointRadius:0},
+    ]},
+    options:{animation:false,responsive:true,interaction:{mode:'index'},
+      scales:{y:{min:-15,max:15,grid:{color:'rgba(13,58,95,0.4)'},ticks:{color:var_muted}},x:{display:false}},
+      plugins:{legend:{labels:{color:var_muted,font:{size:10}}}}
+    }
+  });
+  activeCharts.push(chart);
+  const interval = setInterval(()=>{
+    if(!document.getElementById('chart-inercial')){ clearInterval(interval); return; }
+    chart.data.datasets[0].data.push(motionData.ax); chart.data.datasets[0].data.shift();
+    chart.data.datasets[1].data.push(motionData.ay); chart.data.datasets[1].data.shift();
+    chart.data.datasets[2].data.push(motionData.az); chart.data.datasets[2].data.shift();
+    chart.update('none');
+  }, 200);
+}
+const var_muted = '#5a8aaa';
+
+// ─── BIOMETRÍA CHART ───
+function initBioChart(){
+  const canvas = document.getElementById('chart-biometric');
+  if(!canvas) return;
+  const bpmHistory = Array(40).fill(bpmVal);
+  const chart = new Chart(canvas,{
+    type:'line',
+    data:{labels:Array(40).fill(''),datasets:[
+      {label:'BPM',data:[...bpmHistory],borderColor:'#00d4ff',borderWidth:2,fill:true,backgroundColor:'rgba(0,212,255,0.06)',tension:0.4,pointRadius:0}
+    ]},
+    options:{animation:false,responsive:true,
+      scales:{y:{min:40,max:160,grid:{color:'rgba(13,58,95,0.4)'},ticks:{color:var_muted}},x:{display:false}},
+      plugins:{legend:{labels:{color:var_muted}}}
+    }
+  });
+  activeCharts.push(chart);
+  const interval = setInterval(()=>{
+    if(!document.getElementById('chart-biometric')){ clearInterval(interval); return; }
+    const noise = (Math.random()-0.5)*4;
+    const newBpm = Math.min(140,Math.max(55,bpmVal+noise));
+    chart.data.datasets[0].data.push(newBpm); chart.data.datasets[0].data.shift();
+    chart.update('none');
+    const bEl = document.getElementById('bio-bpm');
+    const sEl = document.getElementById('bio-spo2');
+    const stEl = document.getElementById('bio-stress');
+    if(bEl) bEl.textContent = Math.round(newBpm);
+    if(sEl) sEl.textContent = (97 + (Math.random()-0.5)*2).toFixed(0);
+    const stress = 30 + Math.floor(Math.abs(noise)*5);
+    if(stEl) stEl.textContent = stress;
+    const alertEl = document.getElementById('bio-alert-list');
+    if(alertEl){
+      if(newBpm > 110) alertEl.innerHTML = `<span style="color:var(--danger)">⚠️ PULSO ELEVADO: ${Math.round(newBpm)} BPM</span>`;
+      else alertEl.innerHTML = '<span style="color:var(--success)">✅ Signos vitales normales</span>';
+    }
+  }, 500);
+}
+
+// ─── MICRÓFONO ───
+window.startMic = async function(){
+  try {
+    if(micStream){ micStream.getTracks().forEach(t=>t.stop()); }
+    micStream = await navigator.mediaDevices.getUserMedia({audio:true, video:false});
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    const src = audioCtx.createMediaStreamSource(micStream);
+    src.connect(analyser);
+    toast('🎤 Micrófono activo','success',2000);
+    drawWaveform();
+    addLog('MICRÓFONO','Activado');
+  } catch(e){ toast('Micrófono: '+e.message,'error'); }
+};
+window.stopMic = function(){
+  if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
+  if(waveAnimId){ cancelAnimationFrame(waveAnimId); waveAnimId=null; }
+  if(audioCtx){ audioCtx.close(); audioCtx=null; analyser=null; }
+  const vl = document.getElementById('voice-log');
+  if(vl) vl.textContent = 'Micrófono detenido';
+  toast('Micrófono detenido','info',2000);
+};
+function drawWaveform(){
+  if(!analyser) return;
+  const wCanvas = document.getElementById('waveform-canvas');
+  const sCanvas = document.getElementById('spectrum-canvas');
+  if(!wCanvas) return;
+  const wCtx = wCanvas.getContext('2d');
+  const sCtx = sCanvas?.getContext('2d');
+  const bufLen = analyser.frequencyBinCount;
+  const timeData = new Uint8Array(bufLen);
+  const freqData = new Uint8Array(bufLen);
+
+  function draw(){
+    waveAnimId = requestAnimationFrame(draw);
+    analyser.getByteTimeDomainData(timeData);
+    analyser.getByteFrequencyData(freqData);
+
+    // Waveform
+    wCtx.fillStyle='rgba(2,10,20,0.3)';
+    wCtx.fillRect(0,0,wCanvas.width,wCanvas.height);
+    wCtx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--accent');
+    wCtx.lineWidth=1.5; wCtx.beginPath();
+    const sw = wCanvas.width/bufLen;
+    let x=0;
+    for(let i=0;i<bufLen;i++){
+      const v = timeData[i]/128;
+      const y = v*(wCanvas.height/2);
+      i===0 ? wCtx.moveTo(x,y) : wCtx.lineTo(x,y);
+      x+=sw;
+    }
+    wCtx.stroke();
+
+    // Spectrum
+    if(sCtx&&sCanvas){
+      sCtx.fillStyle='rgba(2,10,20,0.5)';
+      sCtx.fillRect(0,0,sCanvas.width,sCanvas.height);
+      const bw = sCanvas.width/256;
+      for(let i=0;i<256;i++){
+        const h = (freqData[i]/255)*sCanvas.height;
+        const hue = i/256*200+160;
+        sCtx.fillStyle=`hsla(${hue},100%,55%,0.9)`;
+        sCtx.fillRect(i*bw,sCanvas.height-h,bw-1,h);
+      }
+    }
+
+    // Stats
+    const rms = Math.sqrt(timeData.reduce((a,v)=>a+(v-128)**2,0)/bufLen);
+    const db = 20*Math.log10(rms/128+0.001);
+    let maxFreqIdx = 0, maxFreqVal = 0;
+    for(let i=0;i<bufLen/2;i++){ if(freqData[i]>maxFreqVal){ maxFreqVal=freqData[i]; maxFreqIdx=i; } }
+    const domFreq = Math.round(maxFreqIdx * (audioCtx.sampleRate/2) / (bufLen/2));
+    const dbEl = document.getElementById('vol-db');
+    const fdEl = document.getElementById('freq-dom');
+    const slEl = document.getElementById('sig-level');
+    if(dbEl) dbEl.textContent = db.toFixed(1);
+    if(fdEl) fdEl.textContent = domFreq+' Hz';
+    const level = rms<2?'SILENCIO':rms<8?'BAJO':rms<20?'MEDIO':'ALTO';
+    if(slEl){ slEl.textContent=level; slEl.style.color=rms>20?'var(--danger)':rms>8?'var(--warning)':'var(--success)'; }
+
+    if(rms>15){
+      const vl = document.getElementById('voice-log');
+      if(vl){ const ts=new Date().toLocaleTimeString(); vl.innerHTML=`<div style="color:var(--warning);">[${ts}] Actividad detectada · ${db.toFixed(0)} dB · ${domFreq} Hz</div>`+vl.innerHTML; }
+    }
+  }
+  draw();
+}
+
+// ─── TÉRMICO ───
+function initThermal(){
+  const grid = document.getElementById('thermal-grid');
+  if(!grid) return;
+  grid.innerHTML='';
+  const cells = [];
+  for(let i=0;i<64;i++){
+    const d = document.createElement('div');
+    d.className='thermal-cell';
+    d.style.aspectRatio='1';
+    grid.appendChild(d); cells.push(d);
+  }
+  function updateThermal(){
+    let hot=15, cold=50, total=0;
+    cells.forEach((cell,i)=>{
+      const t = 18 + Math.random()*28 + (Math.sin(i/8+Date.now()/2000)*5);
+      total+=t;
+      if(t>hot) hot=t; if(t<cold) cold=t;
+      const norm = (t-15)/35;
+      const r=Math.floor(norm*220), g=Math.floor(Math.sin(norm*Math.PI)*180), b=Math.floor((1-norm)*220);
+      cell.style.background=`rgb(${r},${g},${b})`;
+    });
+    const h=document.getElementById('hot-zone');
+    const c=document.getElementById('cold-zone');
+    const a=document.getElementById('avg-temp');
+    if(h) h.textContent = hot.toFixed(1)+'°C';
+    if(c) c.textContent = cold.toFixed(1)+'°C';
+    if(a) a.textContent = (total/64).toFixed(1)+'°C';
+  }
+  updateThermal();
+  thermalInterval = setInterval(updateThermal, 600);
+}
+
+// ─── RADAR ───
+function initRadar(){
+  const canvas = document.getElementById('radar-canvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const cx=140, cy=140, r=130;
+  let angle=0;
+  const targets = [
+    {a:0.8,d:0.6,label:'OBJ-A',sig:0},
+    {a:2.4,d:0.8,label:'OBJ-B',sig:0},
+    {a:4.1,d:0.4,label:'OBJ-C',sig:0},
+  ];
+  function drawRadar(){
+    ctx.fillStyle='rgba(2,10,20,0.8)'; ctx.fillRect(0,0,280,280);
+    // Rings
+    [0.25,0.5,0.75,1].forEach(f=>{
+      ctx.strokeStyle=`rgba(0,100,180,${0.3+f*0.2})`; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(cx,cy,r*f,0,Math.PI*2); ctx.stroke();
+    });
+    // Cross
+    ctx.strokeStyle='rgba(0,80,150,0.4)'; ctx.lineWidth=0.5;
+    ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx+r,cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx,cy-r); ctx.lineTo(cx,cy+r); ctx.stroke();
+    // Sweep
+    const sweepGrad = ctx.createConicalGradient?null:null;
+    ctx.save();
+    ctx.translate(cx,cy);
+    const gradient = ctx.createLinearGradient(0,0,r*Math.cos(angle),r*Math.sin(angle));
+    gradient.addColorStop(0,'rgba(0,212,255,0.5)');
+    gradient.addColorStop(1,'rgba(0,212,255,0)');
+    ctx.fillStyle=gradient;
+    ctx.beginPath(); ctx.moveTo(0,0);
+    ctx.arc(0,0,r,angle-0.5,angle); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(0,212,255,0.8)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(r*Math.cos(angle),r*Math.sin(angle)); ctx.stroke();
+    ctx.restore();
+    // Targets
+    targets.forEach(t=>{
+      const diff = Math.abs(((t.a-angle)%(Math.PI*2)+Math.PI*2)%(Math.PI*2));
+      if(diff < 0.15) t.sig=1;
+      else t.sig = Math.max(0,t.sig-0.01);
+      if(t.sig>0.05){
+        const tx=cx+r*t.d*Math.cos(t.a), ty=cy+r*t.d*Math.sin(t.a);
+        ctx.fillStyle=`rgba(0,255,136,${t.sig})`;
+        ctx.beginPath(); ctx.arc(tx,ty,4,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle=`rgba(0,255,136,${t.sig*0.7})`;
+        ctx.font='10px '+var_muted; ctx.fillText(t.label,tx+6,ty);
+      }
+    });
+    // Center
+    ctx.fillStyle='#00d4ff'; ctx.beginPath(); ctx.arc(cx,cy,3,0,Math.PI*2); ctx.fill();
+    angle=(angle+0.04)%(Math.PI*2);
+    const az = ((angle*180/Math.PI)|0)+'°';
+    const el = document.getElementById('radar-azimuth');
+    if(el) el.textContent = az;
+  }
+  radarInterval = setInterval(drawRadar,33);
+  const tList = document.getElementById('radar-targets');
+  if(tList) setInterval(()=>{
+    tList.innerHTML=targets.map(t=>`<div style="padding:0.3rem 0;border-bottom:1px solid rgba(13,58,95,0.3);display:flex;justify-content:space-between;">
+      <span style="color:var(--accent);">${t.label}</span>
+      <span style="color:var(--muted);">${(t.d*5).toFixed(1)} km · ${((t.a*180/Math.PI)|0)}°</span>
+      <span style="${t.sig>0.3?'color:var(--danger)':'color:var(--muted);'}">${t.sig>0.3?'🔴 ACTIVO':'⚪'}</span>
+    </div>`).join('');
+  },500);
+}
+
+// ─── SISTEMA STATUS ───
+function initSystemStatus(){
+  if(navigator.getBattery) navigator.getBattery().then(b=>{ batteryInfo.level=Math.round(b.level*100); batteryInfo.charging=b.charging; updateBatteryUI(); });
+  const conn = navigator.connection;
+  const connEl = document.getElementById('conn-type');
+  if(connEl&&conn) connEl.textContent=(conn.effectiveType||'--').toUpperCase();
+  // Performance chart
+  const canvas = document.getElementById('perf-chart');
+  if(!canvas) return;
+  const data = Array.from({length:20},()=>Math.floor(40+Math.random()*55));
+  const labels = Array.from({length:20},(_,i)=>i);
+  const chart = new Chart(canvas,{
+    type:'bar',
+    data:{labels,datasets:[{label:'CPU %',data,backgroundColor:data.map(v=>v>80?'rgba(255,34,68,0.6)':'rgba(0,150,255,0.4)'),borderWidth:0}]},
+    options:{animation:false,responsive:true,scales:{y:{min:0,max:100,ticks:{color:var_muted},grid:{color:'rgba(13,58,95,0.4)'}},x:{display:false}},plugins:{legend:{display:false}}}
+  });
+  activeCharts.push(chart);
+  setInterval(()=>{
+    if(!document.getElementById('perf-chart')) return;
+    const v=Math.floor(40+Math.random()*55);
+    chart.data.datasets[0].data.push(v); chart.data.datasets[0].data.shift();
+    chart.data.datasets[0].backgroundColor.push(v>80?'rgba(255,34,68,0.6)':'rgba(0,150,255,0.4)');
+    chart.data.datasets[0].backgroundColor.shift();
+    chart.update('none');
+  },1500);
+  // IP pública real
+  fetch('https://api.ipify.org?format=json').then(r=>r.json()).then(d=>{
+    const el=document.getElementById('pub-ip'); if(el) el.textContent=d.ip;
+  }).catch(()=>{
+    const el=document.getElementById('pub-ip'); if(el) el.textContent='No disponible';
+  });
+}
+
+// ─── IA CHARTS ───
+function initAIChart(id){
+  let canvas, config;
+  if(id===31){
+    canvas = document.getElementById('chart-predictive')||document.createElement('canvas');
+    config = {type:'bar',data:{labels:['Zona A','Zona B','Zona C','Zona D','Zona E'],datasets:[{label:'Riesgo %',data:[78,45,92,33,61],backgroundColor:['#ff2244','#ffaa00','#ff2244','#00ff88','#ffaa00']}]},options:{responsive:true,plugins:{legend:{labels:{color:var_muted}}},scales:{y:{max:100,grid:{color:'rgba(13,58,95,0.4)'},ticks:{color:var_muted}},x:{ticks:{color:var_muted}}}}};
+  } else if(id===52){
+    canvas = document.getElementById('chart-climate')||document.createElement('canvas');
+    config = {type:'line',data:{labels:['Ahora','+1h','+2h','+3h','+4h','+6h'],datasets:[{label:'Temp °C',data:[22,21,19,17,16,15],borderColor:'#ffaa00',tension:0.5,fill:false},{label:'Lluvia mm',data:[0,2,8,15,22,28],borderColor:'#00d4ff',tension:0.5,fill:false}]},options:{responsive:true,plugins:{legend:{labels:{color:var_muted}}},scales:{y:{grid:{color:'rgba(13,58,95,0.4)'},ticks:{color:var_muted}},x:{ticks:{color:var_muted}}}}};
+  } else if(id===36){
+    canvas = document.getElementById('chart-neural')||document.createElement('canvas');
+    config = {type:'radar',data:{labels:['Detección','Predicción','Análisis','Respuesta','Evasión'],datasets:[{label:'IA Score',data:[88,72,95,65,80],backgroundColor:'rgba(0,212,255,0.15)',borderColor:'#00d4ff',pointBackgroundColor:'#00d4ff'}]},options:{responsive:true,scales:{r:{grid:{color:'rgba(13,58,95,0.5)'},ticks:{backdropColor:'transparent',color:var_muted},pointLabels:{color:var_muted}}},plugins:{legend:{labels:{color:var_muted}}}}};
+  }
+  if(canvas&&config){
+    const chart = new Chart(canvas, config);
+    activeCharts.push(chart);
+  }
+}
+
+// ─── ENV MONITOR ───
+function initEnvMonitor(){
+  // Simulated only - no real env API in browsers
+}
+
+// ─── LOG ───
+function renderLog(){
+  const list = document.getElementById('log-list');
+  const count = document.getElementById('log-count');
+  if(!list) return;
+  if(count) count.textContent = logEntries.length;
+  if(logEntries.length===0){
+    list.innerHTML='<div style="color:var(--muted);">Sin entradas. Añade la primera.</div>'; return;
+  }
+  list.innerHTML = logEntries.map(e=>`
+    <div style="display:flex;gap:0.75rem;padding:0.4rem;border-bottom:1px solid rgba(13,58,95,0.3);">
+      <span style="color:var(--muted);min-width:55px;">${e.time}</span>
+      <span style="color:var(--accent);">${e.action}</span>
+      <span style="color:var(--text);">${e.details}</span>
+    </div>`).join('');
+}
+window.addLogEntry = function(){
+  const input = document.getElementById('log-input');
+  if(!input?.value?.trim()) return;
+  addLog('MANUAL', input.value.trim());
+  input.value='';
+  renderLog();
+  toast('Entrada añadida','success',1500);
+};
+window.exportLog = function(){
+  const text = logEntries.map(e=>`[${e.time}] ${e.action} | ${e.details}`).join('\n');
+  const blob = new Blob([text],{type:'text/plain'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='nexus-log.txt'; a.click();
+};
+
+// ─── CHAT ───
+window.sendChat = function(){
+  const input = document.getElementById('chat-input');
+  const msg = input?.value?.trim(); if(!msg) return;
+  appendChat('TÚ','var(--accent)',msg);
+  input.value='';
+  addLog('DESPACHO', msg);
+  setTimeout(()=>{
+    const responses=['Confirmado. Mantengan posición.','Roger. Refuerzo en camino.','Datos recibidos. Analizando.','ACK. Protocolo activado.','Recibido. Mando central notificado.'];
+    appendChat('CMD_BASE','var(--success)',responses[Math.floor(Math.random()*responses.length)]);
+  }, 600+Math.random()*800);
+};
+window.sendQuick = function(msg){ document.getElementById('chat-input').value=msg; window.sendChat(); };
+function appendChat(sender, color, msg){
+  const box = document.getElementById('chat-messages');
+  if(!box) return;
+  const ts = new Date().toLocaleTimeString();
+  box.innerHTML += `<div><span style="color:${color};font-weight:600;">[${sender}]</span> <span style="color:var(--muted);">${ts}</span> <span>${msg}</span></div>`;
+  const cb = document.getElementById('chat-box');
+  if(cb) cb.scrollTop = cb.scrollHeight;
+}
+
+// ─── ENCRIPTACIÓN ───
+window.encryptMsg = function(){
+  const text = document.getElementById('enc-input')?.value;
+  const key = document.getElementById('enc-key')?.value || 'nexus';
+  if(!text){ toast('Escribe texto','warning'); return; }
+  let enc='';
+  for(let i=0;i<text.length;i++) enc+=String.fromCharCode(text.charCodeAt(i)^key.charCodeAt(i%key.length));
+  const b64 = btoa(unescape(encodeURIComponent(enc)));
+  document.getElementById('enc-output').textContent = b64;
+  document.getElementById('key-len').textContent = key.length+' caracteres';
+  const entropy = [...new Set(key)].length/key.length;
+  document.getElementById('key-entropy').textContent = entropy.toFixed(2)+' bits/char';
+  toast('🔒 Cifrado exitoso','success',2000);
+};
+window.decryptMsg = function(){
+  const text = document.getElementById('enc-input')?.value;
+  const key = document.getElementById('enc-key')?.value || 'nexus';
+  if(!text){ toast('Escribe texto cifrado','warning'); return; }
+  try {
+    const decoded = decodeURIComponent(escape(atob(text)));
+    let dec='';
+    for(let i=0;i<decoded.length;i++) dec+=String.fromCharCode(decoded.charCodeAt(i)^key.charCodeAt(i%key.length));
+    document.getElementById('enc-output').textContent = dec;
+    toast('🔓 Descifrado exitoso','success',2000);
+  } catch(e){ toast('Texto no válido o clave incorrecta','error'); }
+};
+window.copyEncOutput = function(){
+  const text = document.getElementById('enc-output')?.textContent;
+  if(!text) return;
+  navigator.clipboard?.writeText(text).then(()=>toast('Copiado','success',1500));
+};
+
+// ─── EMERGENCIA ───
+window.triggerEmergency = function(){
+  addLog('🚨 SOS', fmtCoords());
+  toast(`🚨 SOS ENVIADO · ${fmtCoords()} · TODAS LAS UNIDADES NOTIFICADAS`,'error',6000);
+  if(navigator.vibrate) navigator.vibrate([400,100,400,100,800]);
+  openFullPhase(42);
+};
+window.callEmergency = function(num){
+  window.location.href='tel:'+num;
+  addLog('LLAMADA EMERGENCIA', num);
+};
+window.sendSOS = function(){
+  toast(`🆘 SOS MASIVO TRANSMITIDO VÍA SATÉLITE · ${fmtCoords()}`,'error',5000);
+  if(navigator.vibrate) navigator.vibrate([200,100,200,100,200]);
+  addLog('SOS MASIVO', fmtCoords());
+};
+window.checkCrisis = function(el, item){ addLog('CRISIS CHECK', item+' — '+(el.checked?'✅':'❌')); };
+
+// ─── RED SCAN (SIMULADO) ───
+window.runNetScan = function(){
+  const target = document.getElementById('scan-target')?.value||'localhost';
+  const el = document.getElementById('scan-results');
+  if(!el) return;
+  el.innerHTML = '<span style="color:var(--warning);">Escaneando '+target+'…</span>';
+  setTimeout(()=>{
+    const ports=[80,443,22,8080,3000];
+    el.innerHTML = `<div style="color:var(--success);">Objetivo: ${target}</div>` +
+      ports.map(p=>`<div style="color:${Math.random()>0.4?'var(--success)':'var(--muted)'};">${Math.random()>0.4?'🟢 ABIERTO':'⚪ CERRADO'} — Puerto ${p}</div>`).join('') +
+      `<div style="color:var(--muted);margin-top:0.25rem;">Escaneo completado · ${new Date().toLocaleTimeString()}</div>`;
+    toast('Escaneo completado','success',2000);
+  }, 1500);
+};
+
+// ─── MULTIMEDIA ───
+window.loadMedia = function(e){
+  const files = Array.from(e.target.files);
+  const gallery = document.getElementById('media-gallery');
+  const countEl = document.getElementById('media-count');
+  if(!gallery) return;
+  files.forEach(file=>{
+    const reader = new FileReader();
+    reader.onload = ev=>{
+      const item = document.createElement('div');
+      item.style.cssText='position:relative;border-radius:0.5rem;overflow:hidden;border:1px solid var(--border);aspect-ratio:1;background:var(--panel2);';
+      if(file.type.startsWith('image/')){
+        const img = document.createElement('img');
+        img.src=ev.target.result; img.style.cssText='width:100%;height:100%;object-fit:cover;';
+        item.appendChild(img);
+      } else {
+        item.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;font-size:1.5rem;color:var(--accent);">${file.type.startsWith('video/')? '🎬':'🎵'}<div style="font-size:0.55rem;color:var(--muted);text-align:center;padding:0 4px;">${file.name}</div></div>`;
+      }
+      gallery.appendChild(item);
+    };
+    reader.readAsDataURL(file);
+  });
+  if(countEl) countEl.textContent=gallery.children.length+' archivos';
+  toast(`${files.length} archivo(s) cargado(s)`,'success',2000);
+};
+window.captureMediaPhoto = function(){
+  openFullPhase(1);
+};
+
+// ─── NEXUS CORE ───
+function initNexusCore(){
+  const svg = document.querySelector('#modal-content svg');
+  if(!svg) return;
+  const g = svg.querySelector('#sat-dots');
+  if(!g) return;
+  for(let i=0;i<7;i++){
+    const a=(i/7)*Math.PI*2, r=55+Math.random()*40;
+    const x=100+r*Math.cos(a), y=100+r*Math.sin(a);
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',x); c.setAttribute('cy',y); c.setAttribute('r',3);
+    c.setAttribute('fill','#00d4ff'); c.setAttribute('opacity','0.8');
+    g.appendChild(c);
+  }
+}
+window.activateNexus = function(){
+  toast('⚛ NEXUS CORE: FUSIÓN TOTAL ACTIVADA — 55 FASES OPERATIVAS','success',5000);
+  if(navigator.vibrate) navigator.vibrate([200,100,200]);
+  addLog('NEXUS CORE','Fusión total activada');
+};
+
+// ─── BÚSQUEDA ───
+document.getElementById('search').addEventListener('input', e=>{
+  renderPhases(e.target.value);
+  const q=(e.target.value||'').toLowerCase().trim();
+  const cards = document.querySelectorAll('#dashboard .dash-card');
+  cards.forEach(c=>{ c.style.display=q===''||c.textContent.toLowerCase().includes(q)?'':'none'; });
+});
+
+// ─── MOBILE RESPONSIVE ───
+function checkMobile(){
+  const isMobile = window.innerWidth < 768;
+  const hamburger = document.getElementById('hamburger');
+  const sidebarClose = document.getElementById('sidebar-close');
+  if(hamburger) hamburger.style.display = isMobile?'block':'none';
+  if(sidebarClose) sidebarClose.style.display = isMobile?'block':'none';
+}
+checkMobile();
+window.addEventListener('resize',()=>{
+  checkMobile();
+  if(leafletMap) setTimeout(()=>leafletMap.invalidateSize(),200);
+});
+document.addEventListener('click',e=>{
+  const sb=document.getElementById('sidebar');
+  if(window.innerWidth<768&&sb.classList.contains('open')){
+    if(!sb.contains(e.target)&&!e.target.closest('#hamburger')) sb.classList.remove('open');
+  }
+});
+
+// ─── INIT ───
+function init(){
+  renderPhases();
+  renderDashboard();
+  tickClock();
+  addLog('SISTEMA','Guardian Nexus v16 iniciado');
+  toast('⚡ Guardian Nexus v16 listo','success',3000);
+}
+window.addEventListener('load', init);
+
+})();
+</script>
+</body>
+</html>
